@@ -17,7 +17,7 @@ from qcfractal.components.molecules.db_models import MoleculeORM
 from qcfractal.components.services.db_models import ServiceQueueORM, ServiceDependencyORM
 from qcfractal.components.singlepoint.record_db_models import QCSpecificationORM, SinglepointRecordORM
 from qcfractal.db_socket.helpers import insert_general
-from qcportal.exceptions import MissingDataError
+from qcportal.exceptions import InvalidArgumentsError, MissingDataError
 from qcportal.metadata_models import InsertMetadata, InsertCountsMetadata
 from qcportal.molecules import Molecule
 from qcportal.neb import (
@@ -27,6 +27,7 @@ from qcportal.neb import (
     NEBMultiInput,
     NEBRecord,
 )
+from qcportal.neb.record_models import _check_neb_keywords_finite_positive
 from qcportal.optimization import OptimizationSpecification
 from qcportal.record_models import PriorityEnum, RecordStatusEnum, OutputTypeEnum
 from qcportal.serialization import convert_numpy_recursive
@@ -899,6 +900,16 @@ class NEBRecordSocket(BaseRecordSocket):
             Metadata about the insertion, and a list of record ids. The ids will be in the
             order of the input molecules
         """
+        # Reject malformed numerical controls here so the dataset and project paths -
+        # which call add() directly with a rebuilt NEBSpecification, bypassing the
+        # NEBInput/NEBMultiInput validators - are covered as well. Record loading is
+        # unaffected (NEBKeywords stays permissive). Raised as InvalidArgumentsError
+        # (a UserReportableError) so this stays a clean client-side error, not a 500.
+        try:
+            _check_neb_keywords_finite_positive(neb_spec.keywords)
+        except ValueError as e:
+            raise InvalidArgumentsError(str(e)) from e
+
         images = neb_spec.keywords.images
         with self.root_socket.optional_session(session, False) as session:
             creator_user_id = self.root_socket.users.get_optional_user_id(creator_user, session=session)
