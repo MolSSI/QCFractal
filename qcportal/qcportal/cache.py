@@ -99,7 +99,7 @@ class RecordCache:
         if record_data is None:
             return None
 
-        record = decompress_from_cache(record_data[1], record_type)
+        record = decompress_from_cache(record_data[0], record_type)
 
         record._record_cache = self
 
@@ -131,7 +131,7 @@ class RecordCache:
             stmt = f"SELECT id FROM records WHERE id IN ({record_id_params})"
 
             r = self._conn.execute(stmt, record_id_batch).fetchall()
-            ret.extend(r)
+            ret.extend(x[0] for x in r)
 
         return ret
 
@@ -585,13 +585,14 @@ def read_dataset_metadata(file_path: str):
     uri = f"file:{file_path}?mode=ro"
     conn = apsw.Connection(uri, flags=apsw.SQLITE_OPEN_READONLY | apsw.SQLITE_OPEN_URI)
 
-    r = conn.execute("SELECT value FROM metadata WHERE key = 'dataset_metadata'")
-    if r is None:
-        raise RuntimeError(f"Cannot find appropriate metadata in cache file {file_path}")
+    try:
+        r = conn.execute("SELECT value FROM metadata WHERE key = 'dataset_metadata'").fetchone()
+        if r is None:
+            raise RuntimeError(f"Cannot find appropriate metadata in cache file {file_path}")
 
-    d = deserialize(r.fetchone()[0], "msgpack", Any)
-    conn.close()
-    return d
+        return deserialize(r[0], "msgpack", Any)
+    finally:
+        conn.close()
 
 
 def get_records_with_cache(
