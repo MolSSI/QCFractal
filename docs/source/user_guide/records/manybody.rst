@@ -60,7 +60,7 @@ The fields of that are:
 - ``program`` - Program to run the manybody calculation itself. Only value available right now is ``qcmanybody``
 - ``levels`` - Dictionary of the different singlpoint specifications for different levels of the expansion (see below)
 - ``bsse_correction`` - Correction for the basis set superposition error. This is a list that can contain multiple values,
-  enabling calculating with different levels of correction simulataneously. Values are:
+  enabling calculating with different levels of correction simultaneously. Values are:
 
   - ``nocp`` for no correction
   - ``cp`` for counterpoise correction
